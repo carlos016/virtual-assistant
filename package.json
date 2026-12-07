@@ -1,0 +1,30 @@
+{
+  "name": "virtual-assistant",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Asistente virtual por voz para mejorar la accesibilidad web en plataformas de investigación",
+  "keywords": [
+    "accessibility",
+    "voice-assistant",
+    "wcag",
+    "wai-aria",
+    "tfg"
+  ],
+  "license": "MIT",
+  "author": "Carlos García González",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "watch": "vite build --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}
