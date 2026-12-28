@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Escucha por voz — Virtual Assistant</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        padding: 32px;
+        background: #14141c;
+        color: #ffffff;
+        max-width: 560px;
+      }
+      #status {
+        font-size: 18px;
+        line-height: 1.5;
+      }
+      .hint {
+        color: #b8b8cc;
+        font-size: 14px;
+        margin-top: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>Portal de Proyectos de Investigación</h2>
+    <p id="status" role="status" aria-live="polite">Preparando escucha...</p>
+    <p class="hint">
+      Grabación automática de 4 segundos. Pulsa Espacio o Escape para detener antes.
+    </p>
+    <script type="module" src="./mic.js"></script>
+  </body>
+</html>

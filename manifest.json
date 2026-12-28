@@ -20,6 +20,12 @@
         "default": "Ctrl+Shift+Y"
       },
       "description": "Detener la lectura por voz"
+    },
+    "escuchar-voz": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+K"
+      },
+      "description": "Activar el micrófono para dar una orden por voz"
     }
   },
   "content_scripts": [
