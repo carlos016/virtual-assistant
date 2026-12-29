@@ -4,6 +4,7 @@ import { transcribeAudio } from '../core/audio-transcriber';
 
 const RECORD_DURATION_MS = 4000;
 const OVERLAY_ID = 'va-inline-voice-overlay';
+const STOP_MSG_ACTION = 'VA_STOP_INLINE_RECORDING';
 
 const parser = new DOMParserEngine();
 const speech = new SpeechEngine();
@@ -44,6 +45,28 @@ function ensureOverlay(): HTMLElement {
     el.style.fontSize = '14px';
     el.style.boxShadow = '0 6px 20px rgba(0, 0, 0, 0.35)';
     el.style.border = '1px solid rgba(255, 255, 255, 0.2)';
+    el.style.display = 'flex';
+    el.style.alignItems = 'center';
+    el.style.gap = '12px';
+
+    const textSpan = document.createElement('span');
+    textSpan.className = 'va-overlay-text';
+
+    const stopBtn = document.createElement('button');
+    stopBtn.type = 'button';
+    stopBtn.textContent = 'Detener';
+    stopBtn.style.padding = '4px 10px';
+    stopBtn.style.borderRadius = '6px';
+    stopBtn.style.border = '1px solid rgba(255,255,255,0.3)';
+    stopBtn.style.background = '#2b2b3d';
+    stopBtn.style.color = '#ffffff';
+    stopBtn.style.cursor = 'pointer';
+    stopBtn.addEventListener('click', () => {
+      stopRecordingEarly();
+    });
+
+    el.appendChild(textSpan);
+    el.appendChild(stopBtn);
     document.body.appendChild(el);
   }
   return el;
@@ -51,7 +74,12 @@ function ensureOverlay(): HTMLElement {
 
 function setOverlayStatus(text: string): void {
   const el = ensureOverlay();
-  el.textContent = text;
+  const textSpan = el.querySelector('.va-overlay-text');
+  if (textSpan) {
+    textSpan.textContent = text;
+  } else {
+    el.textContent = text;
+  }
 }
 
 function removeOverlayLater(delayMs = 1800): void {
@@ -102,8 +130,12 @@ function playCueTone(frequency = 660, durationMs = 140): void {
 
 function stopRecordingEarly(): void {
   clearAutoStop();
-  if (mediaRecorder && mediaRecorder.state === 'recording') {
-    mediaRecorder.stop();
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    try {
+      mediaRecorder.stop();
+    } catch {
+      // Si ya se estaba deteniendo, ignorar
+    }
   }
 }
 
@@ -184,6 +216,7 @@ async function startInlineVoiceCapture(): Promise<void> {
   }
 
   if (isRecordingFlowActive) {
+    stopRecordingEarly();
     return;
   }
 
@@ -250,7 +283,7 @@ async function startInlineVoiceCapture(): Promise<void> {
 
     playCueTone(880, 140);
     recorder.start();
-    setOverlayStatus('Grabando... (Espacio o Escape para detener)');
+    setOverlayStatus('Grabando... (Ctrl+Shift+K o Detener)');
 
     autoStopTimeoutId = window.setTimeout(() => {
       stopRecordingEarly();
@@ -269,10 +302,43 @@ async function startInlineVoiceCapture(): Promise<void> {
   }
 }
 
-window.addEventListener('keydown', (event) => {
-  if (!isRecordingFlowActive) return;
-  if (event.key === 'Escape' || event.code === 'Space') {
+function isStopKey(event: KeyboardEvent): boolean {
+  return (
+    event.key === 'Escape' ||
+    event.key === 'Esc' ||
+    event.code === 'Space' ||
+    event.key === ' '
+  );
+}
+
+function handleStopKeyEvent(event: KeyboardEvent): void {
+  if (!isStopKey(event)) return;
+
+  if (window.self === window.top) {
+    if (!isRecordingFlowActive) return;
     event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+    stopRecordingEarly();
+    return;
+  }
+
+  try {
+    window.top?.postMessage({ type: STOP_MSG_ACTION }, '*');
+  } catch {
+    // Ignorar si cross-origin bloquea postMessage
+  }
+}
+
+window.addEventListener('keydown', handleStopKeyEvent, true);
+window.addEventListener('keyup', handleStopKeyEvent, true);
+document.addEventListener('keydown', handleStopKeyEvent, true);
+document.addEventListener('keyup', handleStopKeyEvent, true);
+
+window.addEventListener('message', (event: MessageEvent) => {
+  if (window.self !== window.top) return;
+  if (event.data && typeof event.data === 'object' && event.data.type === STOP_MSG_ACTION) {
+    if (!isRecordingFlowActive) return;
     stopRecordingEarly();
   }
 });
@@ -287,10 +353,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   } else if (message.action === 'DETENER_LECTURA') {
     speech.stop();
   } else if (message.action === 'INICIAR_ESCUCHA_EN_PAGINA') {
-    const alreadyActive = isRecordingFlowActive;
+    const wasActive = isRecordingFlowActive;
     void startInlineVoiceCapture();
-    sendResponse?.({ started: !alreadyActive });
-    return true;
+    sendResponse?.({ started: !wasActive });
+    return;
   } else if (message.action === 'EJECUTAR_TEXTO_VOZ') {
     if (message.voiceAction === 'LEER_PAGINA') {
       summarizeAndReadPage();
